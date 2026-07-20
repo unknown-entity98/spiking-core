@@ -1,0 +1,6 @@
+*.exe
+*.npy
+*.bin
+lif
+read
+*.o
