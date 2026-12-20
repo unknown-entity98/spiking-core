@@ -99,6 +99,26 @@ def assumption_heatmap():
     fig.savefig(HERE / "m3_assumption_heatmap.png", dpi=150); plt.close(fig)
 
 
+def loop_diagram():
+    """The big picture: culture -> spikes -> controller -> pulses -> culture, with energy counted."""
+    from matplotlib.patches import FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(9, 3.3)); ax.axis("off"); ax.set_xlim(0, 10); ax.set_ylim(0, 3.6)
+    def box(x, y, w, text, color):
+        ax.add_patch(FancyBboxPatch((x, y), w, 1.1, boxstyle="round,pad=0.05", fc=color, ec="#2d3748"))
+        ax.text(x + w / 2, y + 0.55, text, ha="center", va="center", fontsize=10)
+    box(0.2, 1.9, 2.6, "Simulated culture\n64 electrodes", "#bee3f8")
+    box(7.2, 1.9, 2.6, "Controller\ncounter / LIF / ILIF", "#fefcbf")
+    box(3.7, 0.1, 2.6, "Energy meter\ncompute + memory + pulses", "#c6f6d5")
+    ax.annotate("", (7.2, 2.7), (2.8, 2.7), arrowprops=dict(arrowstyle="->", lw=2))
+    ax.text(5, 2.85, "spikes", ha="center", fontsize=10)
+    ax.annotate("", (2.8, 2.15), (7.2, 2.15), arrowprops=dict(arrowstyle="->", lw=2, color="#dd6b20"))
+    ax.text(5, 1.7, "electric pulses", ha="center", fontsize=10, color="#dd6b20")
+    for x in (1.5, 8.5):
+        ax.annotate("", (4.6 if x < 5 else 5.4, 1.2), (x, 1.9), arrowprops=dict(arrowstyle="->", color="#718096", ls="--"))
+    ax.set_title("The testbed: a closed loop whose full energy cost is counted", fontsize=11)
+    fig.tight_layout(); fig.savefig(HERE / "overview_loop.png", dpi=150); plt.close(fig)
+
+
 if __name__ == "__main__":
-    raster(); baseline_bars(); tradeoff(); assumption_heatmap()
+    loop_diagram(); raster(); baseline_bars(); tradeoff(); assumption_heatmap()
     print("charts written to", HERE)
