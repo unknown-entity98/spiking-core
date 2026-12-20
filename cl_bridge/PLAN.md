@@ -41,31 +41,33 @@ controller written against the CL API can therefore run unchanged against a real
 
 - `lif.c`, `shd_reader.c`: C LIF neurons and SHD loading. One forward pass with random weights.
   **Nothing is trained yet.**
-- `cl_bridge/`: milestones 1 and 2 are done (stim response, and bursts that the inhibition setting can turn down). Numbers are in `cl_bridge/README.md`. Milestone 3 is done too (`loop/`): a simple spike counter cuts time in burst from 0.85% to 0.07% for 56 nC of charge, but only because the model assumes pulses add inhibition (see `loop/README.md`). We also tested how much this depends on the assumption (`loop/assumption_sweep.py`): it helps once a pulse calms the culture strongly or long enough, and hurts if it does not. Milestone 4 is next.
+- `cl_bridge/`: milestones 1 and 2 are done (stim response, and bursts that the inhibition setting can turn down). Numbers are in `cl_bridge/README.md`. Milestone 3 is done too (`loop/`): a simple spike counter cuts time in burst from 0.85% to 0.07% for 56 nC of charge, but only because the model assumes pulses add inhibition (see `loop/README.md`). We also tested how much this depends on the assumption (`loop/assumption_sweep.py`): it helps once a pulse calms the culture strongly or long enough, and hurts if it does not. 
+- `energy/`: the energy model is written and tested (compute the common way, compute plus memory, and stimulation). First finding: counting memory makes a small spiking controller about 900 times more expensive than the usual spike-count estimate, and stimulation only costs more than the controller once pulses are above roughly 3 to 1000 microamps, depending on electrode and network size (`energy/README.md`).
+- Still to do in milestone 4: the real spiking (LIF) and ILIF controllers, and the final table that compares all controllers at equal burst time removed.
 
 ## Milestones
 
 Each step has a check that must pass before the next step starts.
 
-### 1. Stimulation response — `cl_bridge/`
+### 1. Stimulation response — `cl_bridge/`  *(done)*
 One LIF neuron per electrode (64, with the CL1's dead channels kept silent), no connections.
 - **Done when:** a 1 µA biphasic stim on one channel evokes a spike within 10 ms in most trials,
   baseline firing stays low, and other channels stay quiet.
 
-### 2. Seizure-like bursting — `cl_bridge/`
+### 2. Seizure-like bursting — `cl_bridge/`  *(done, but bursts last only about 20 ms)*
 Add excitatory coupling between neighbouring electrodes on the 8x8 grid, plus one global
 inhibition parameter.
 - **Done when:** there is a plot of burst rate against inhibition, and a low-inhibition setting
   produces spontaneous bursts every few seconds. Burst definition: more than X% of live channels
   spiking within a short window (X and the window are stated in the code).
 
-### 3. Baseline controller — `loop/`
+### 3. Baseline controller — `loop/`  *(done, depends on an assumption we tested)*
 A spike counter with a threshold: when activity crosses it, stimulate.
 - **Done when:** a table compares % time in burst and total stimulation charge with the loop
   off and on (same seed).
 - This is the baseline. A spiking controller has to beat it to justify itself.
 
-### 4. Spiking controllers — `loop/`, `energy/`
+### 4. Spiking controllers — `loop/`, `energy/`  *(in progress: energy model done, controllers not yet)*
 Replace the counter with a small LIF network, then with ILIF neurons.
 - Energy is estimated three ways:
   1. SOP model (as in most SNN papers)

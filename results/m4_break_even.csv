@@ -1,0 +1,7 @@
+controller,controller_J_per_s,impedance_ohm,break_even_current_uA
+counter (this baseline),1.0217916666666667e-09,100000.0,3.337471692241243
+counter (this baseline),1.0217916666666667e-09,1000.0,33.37471692241244
+"small LIF net, spikes x adds only",1.0320000000000002e-09,100000.0,3.3541019662496847
+"small LIF net, spikes x adds only",1.0320000000000002e-09,1000.0,33.54101966249684
+"small LIF net, with memory",9.411653333333333e-07,100000.0,101.29065362425057
+"small LIF net, with memory",9.411653333333333e-07,1000.0,1012.9065362425057
