@@ -1,0 +1,3 @@
+loop,bursts_per_min,percent_time_in_burst,pulses,charge_nC
+off,26.0,0.8456666666666667,0,0
+on,3.0,0.07033333333333333,175.2,56.064

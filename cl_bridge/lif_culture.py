@@ -73,6 +73,8 @@ class LIFCulture(SimulatorDataSource):
         coupling: float   = 0.0,    # V kick a neuron gets per spiking neighbour (0 = milestone 1)
         depression: float = 0.2,    # each spike weakens that neuron's output by this fraction...
         tau_rec_ms: float = 1000.0, # ...and it recovers over about this long (what ends a burst)
+        stim_brake: float = 0.0,    # ASSUMPTION: each nC of stim also adds this much inhibition...
+        brake_tau_ms: float = 1000.0, # ...which fades over about this long. 0 = stim only excites
         inhibition: float = 0.0,    # global brake: V drop for everyone, per channel that fired last ms
     ):
         # Only store config here. __init__ also runs in the parent process.
@@ -85,6 +87,8 @@ class LIFCulture(SimulatorDataSource):
         self.coupling      = coupling
         self.inhibition    = inhibition
         self.depression    = depression
+        self.stim_brake    = stim_brake
+        self.brake_tau_ms  = brake_tau_ms
         self.tau_rec_ms    = tau_rec_ms
 
     @property
@@ -121,6 +125,7 @@ class LIFCulture(SimulatorDataSource):
         A[self._dead, :] = 0.0
         A[:, self._dead] = 0.0
         self._adj = A
+        self.brake = 0.0               # extra inhibition left over from recent stims
         self.R = np.ones(N_CHANNELS)   # how strong each neuron's output is (1 = fresh)
 
     def on_stims(self, stims: Sequence[DataSourceStim]) -> None:
@@ -153,6 +158,7 @@ class LIFCulture(SimulatorDataSource):
         for ts, ch, charge in self.pending:
             if step_start_ts <= ts < step_end:
                 kick[ch] += self.stim_gain * charge
+                self.brake += self.stim_brake * charge
             elif ts >= step_end:
                 still_pending.append((ts, ch, charge))
             # ts < step_start_ts: stale (arrived late); dropped
@@ -161,9 +167,10 @@ class LIFCulture(SimulatorDataSource):
         # Recurrent input from the PREVIOUS step (so a spike reaches its neighbours
         # 1 ms later). Neighbours excite; the global brake pulls everyone down in
         # proportion to how much of the grid just fired.
-        if self.coupling or self.inhibition:
+        self.brake *= np.exp(-1.0 / self.brake_tau_ms)
+        if self.coupling or self.inhibition or self.brake:
             kick += self.coupling * (self._adj @ (self._prev_spikes * self.R))
-            kick -= self.inhibition * self._prev_spikes.sum()
+            kick -= (self.inhibition + self.brake) * self._prev_spikes.sum()
 
         in_refrac = self.refrac > 0
         self.refrac[in_refrac] -= 1

@@ -109,3 +109,19 @@ def test_inhibition_reduces_bursting():
 
     assert n_bursts(0.0) >= 5
     assert n_bursts(0.03) < n_bursts(0.0) / 3
+
+
+def test_stim_brake_off_by_default_and_works_when_on():
+    from bursts import burst_state, count_bursts
+    from lif_culture import BURST_PRESET
+
+    def bursts_with_stims(stim_brake):
+        src = make_source(**BURST_PRESET, stim_brake=stim_brake, stim_gain=4.0, seed=3)
+        src.on_stims([DataSourceStim(timestamp=t, channel=27,
+                      phase_durations_us=(160, 160), phase_currents_uA=(-1.0, 1.0))
+                      for t in range(0, FPS * 20, 5000)])   # a pulse every 200 ms
+        sp = src.read(0, FPS * 20).spikes
+        return count_bursts(burst_state([s.timestamp // 25 for s in sp],
+                                        [s.channel for s in sp], 20_000))
+
+    assert bursts_with_stims(0.0) > 2 * bursts_with_stims(0.2)

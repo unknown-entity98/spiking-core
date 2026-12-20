@@ -20,6 +20,13 @@ seizures behave.
   We call that a **burst**. It is a rough stand-in for a seizure.
 - One setting, **inhibition**, works like a brake. More brake means fewer bursts.
 
+## One assumption you should know about
+
+A pulse in this model only makes cells fire. To let stimulation calm the
+culture down, there is an optional setting, `stim_brake`. When it is on, each
+pulse also adds some inhibition that fades over about a second. It is off by
+default. The number we use is a guess, not a measurement. See `../loop/README.md`.
+
 ## Files
 
 | File | What it is for |

@@ -41,7 +41,7 @@ controller written against the CL API can therefore run unchanged against a real
 
 - `lif.c`, `shd_reader.c`: C LIF neurons and SHD loading. One forward pass with random weights.
   **Nothing is trained yet.**
-- `cl_bridge/`: milestones 1 and 2 are done (stim response, and bursts that the inhibition setting can turn down). Numbers are in `cl_bridge/README.md`. Milestone 3 is next.
+- `cl_bridge/`: milestones 1 and 2 are done (stim response, and bursts that the inhibition setting can turn down). Numbers are in `cl_bridge/README.md`. Milestone 3 is done too (`loop/`): a simple spike counter cuts time in burst from 0.85% to 0.07% for 56 nC of charge, but only because the model assumes pulses add inhibition (see `loop/README.md`). Milestone 4 is next.
 
 ## Milestones
 
