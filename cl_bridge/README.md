@@ -7,6 +7,10 @@ CL1 device can be tried out on the model first.
 **It is only a simulation.** It does not tell us how real cells or real
 seizures behave.
 
+![Spikes of the simulated culture over 10 seconds](../results/m2_raster.png)
+
+*Each dot is a spike. The orange bands are bursts: nearly all electrodes fire at once.*
+
 ## What it does
 
 - The dish has 64 electrodes in an 8 by 8 grid. 5 of them are switched off
@@ -61,7 +65,7 @@ counts as one burst.
 | 0.02 | 0.05 | 0.1% |
 | 0.03 | 0.01 | 0.0% |
 
-The plot is `../results/m2_burst_rate_vs_inhibition.png`.
+![Bursts per second as the brake gets stronger](../results/m2_burst_rate_vs_inhibition.png)
 
 ## How to run
 
