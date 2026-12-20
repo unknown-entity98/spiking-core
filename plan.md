@@ -41,7 +41,7 @@ controller written against the CL API can therefore run unchanged against a real
 
 - `lif.c`, `shd_reader.c`: C LIF neurons and SHD loading. One forward pass with random weights.
   **Nothing is trained yet.**
-- `cl_bridge/`: skeleton of the CL data source and its tests, in progress.
+- `cl_bridge/`: milestones 1 and 2 are done (stim response, and bursts that the inhibition setting can turn down). Numbers are in `cl_bridge/README.md`. Milestone 3 is next.
 
 ## Milestones
 

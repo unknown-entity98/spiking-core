@@ -49,8 +49,15 @@ N_CHANNELS = 64
 FPS        = 25_000                 # the SDK rejects any other rate
 FRAMES_PER_STEP = 25                # 1 ms LIF step, same dt as your lif.c
 
+GRID = 8   # electrodes sit on an 8x8 grid; channel = row * 8 + column (assumed layout)
+
 # The CL API ignores stims on these, so keep them silent too.
 DEAD_CHANNELS = (0, 4, 7, 56, 63)   # grounded 0,7,56,63; reference 4
+
+
+# Settings that make the culture burst by itself (found by sweeping, see burst_sweep.py).
+# Inhibition is left out on purpose: it is the knob you turn.
+BURST_PRESET = dict(noise_std=1.8, coupling=1.0, depression=0.2, tau_rec_ms=1000.0)
 
 
 class LIFCulture(SimulatorDataSource):
@@ -63,6 +70,10 @@ class LIFCulture(SimulatorDataSource):
         noise_std: float  = 2.7,    # ~2 Hz spontaneous per live channel (measured)
         stim_gain: float  = 4.0,    # V kick per nC; 1 uA biphasic = 0.32 nC -> 1.28 > v_thresh
         seed: int         = 0,
+        coupling: float   = 0.0,    # V kick a neuron gets per spiking neighbour (0 = milestone 1)
+        depression: float = 0.2,    # each spike weakens that neuron's output by this fraction...
+        tau_rec_ms: float = 1000.0, # ...and it recovers over about this long (what ends a burst)
+        inhibition: float = 0.0,    # global brake: V drop for everyone, per channel that fired last ms
     ):
         # Only store config here. __init__ also runs in the parent process.
         self.tau_ms        = tau_ms
@@ -71,6 +82,10 @@ class LIFCulture(SimulatorDataSource):
         self.noise_std     = noise_std
         self.stim_gain     = stim_gain
         self.seed          = seed
+        self.coupling      = coupling
+        self.inhibition    = inhibition
+        self.depression    = depression
+        self.tau_rec_ms    = tau_rec_ms
 
     @property
     def metadata(self) -> SimulatorDataSourceMetadata:
@@ -93,6 +108,20 @@ class LIFCulture(SimulatorDataSource):
         self.spikes_out: list[DataSourceSpike] = []         # simulated, not yet returned
         self._dead      = np.zeros(N_CHANNELS, dtype=bool)
         self._dead[list(DEAD_CHANNELS)] = True
+        self._n_live = int((~self._dead).sum())
+        self._prev_spikes = np.zeros(N_CHANNELS)   # who fired in the previous step
+        # Neighbour map: up/down/left/right on the grid, live channels only.
+        A = np.zeros((N_CHANNELS, N_CHANNELS))
+        for ch in range(N_CHANNELS):
+            r, c = divmod(ch, GRID)
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                rr, cc = r + dr, c + dc
+                if 0 <= rr < GRID and 0 <= cc < GRID:
+                    A[ch, rr * GRID + cc] = 1.0
+        A[self._dead, :] = 0.0
+        A[:, self._dead] = 0.0
+        self._adj = A
+        self.R = np.ones(N_CHANNELS)   # how strong each neuron's output is (1 = fresh)
 
     def on_stims(self, stims: Sequence[DataSourceStim]) -> None:
         # The producer hands over every stim up to the current time at once.
@@ -129,6 +158,13 @@ class LIFCulture(SimulatorDataSource):
             # ts < step_start_ts: stale (arrived late); dropped
         self.pending = still_pending
 
+        # Recurrent input from the PREVIOUS step (so a spike reaches its neighbours
+        # 1 ms later). Neighbours excite; the global brake pulls everyone down in
+        # proportion to how much of the grid just fired.
+        if self.coupling or self.inhibition:
+            kick += self.coupling * (self._adj @ (self._prev_spikes * self.R))
+            kick -= self.inhibition * self._prev_spikes.sum()
+
         in_refrac = self.refrac > 0
         self.refrac[in_refrac] -= 1
         self.V[in_refrac] = 0.0                       # held at reset
@@ -141,6 +177,10 @@ class LIFCulture(SimulatorDataSource):
         self.V[fired] = 0.0
         self.refrac[fired] = self.refractory_ms
         self.V[self._dead] = 0.0
+        np.maximum(self.V, -1.0, out=self.V)          # keep the brake from going absurdly low
+        self._prev_spikes = fired.astype(float)
+        self.R[fired] *= (1.0 - self.depression)
+        self.R += (1.0 - self.R) / self.tau_rec_ms
         return np.flatnonzero(fired).tolist()
 
     def read(self, from_timestamp: int, frame_count: int) -> DataSourceBatch:

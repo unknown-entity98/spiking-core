@@ -76,3 +76,36 @@ def test_stim_evokes_spike():
     spikes = src.read(0, 1000 + 250).spikes
     assert [(s.channel) for s in spikes] == [27]
     assert 1000 <= spikes[0].timestamp < 1250
+
+
+def _stim27():
+    return DataSourceStim(timestamp=1000, channel=27,
+                          phase_durations_us=(160, 160), phase_currents_uA=(-1.0, 1.0))
+
+
+def test_no_coupling_means_no_spread():
+    src = make_source(noise_std=0.0, stim_gain=4.0, coupling=0.0)
+    src.on_stims([_stim27()])
+    assert {s.channel for s in src.read(0, 2500).spikes} == {27}
+
+
+def test_coupling_spreads_to_neighbours():
+    src = make_source(noise_std=0.0, stim_gain=4.0, coupling=1.5, depression=0.0)
+    src.on_stims([_stim27()])
+    channels = {s.channel for s in src.read(0, 2500).spikes}
+    assert {19, 35, 26, 28} <= channels          # up, down, left, right of 27
+    assert not channels & set(DEAD_CHANNELS)
+
+
+def test_inhibition_reduces_bursting():
+    from bursts import burst_state, count_bursts
+    from lif_culture import BURST_PRESET
+
+    def n_bursts(inh):
+        src = make_source(**BURST_PRESET, inhibition=inh, seed=3)
+        sp = src.read(0, FPS * 30).spikes
+        st = burst_state([s.timestamp // 25 for s in sp], [s.channel for s in sp], 30_000)
+        return count_bursts(st)
+
+    assert n_bursts(0.0) >= 5
+    assert n_bursts(0.03) < n_bursts(0.0) / 3
