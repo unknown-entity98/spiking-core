@@ -14,23 +14,30 @@ typedef struct {
 typedef struct{
     int n_in;
     int n_out;
-    float tau;
+    float* tau; //this is a pointer. in runtime, we will update this pointer to direct us to an array of tau values.
     float threshold;
     float *V;
     float *W;
 } LIFLayer;
 
+//In this LIF Layer, every Neuron can have a different tau value.
+
+
+typedef enum{
+    TAU_UNIFORM_FAST,
+    TAU_UNIFORM_SLOW,
+    TAU_HETEROGENEOUS
+} TauMode;
 
 //-----------HELPER FUNCTIONS-----------
 
-
-LIFLayer lif_init(int n_in, int n_out, float tau, float threshold){
+LIFLayer lif_init(int n_in, int n_out, float threshold, TauMode tau){
     LIFLayer layer;
     layer.n_in = n_in;
     layer.n_out = n_out;
-    layer.tau = tau;
     layer.threshold = threshold;
 
+    layer.tau = malloc(n_out * sizeof(float));
     layer.V = malloc(n_out * sizeof(float));
     layer.W = malloc(n_out * n_in * sizeof(float));
 
@@ -40,6 +47,19 @@ LIFLayer lif_init(int n_in, int n_out, float tau, float threshold){
 
     for(int k = 0;k < n_out * n_in; k++){
         layer.W[k] = (float)rand()/RAND_MAX * 0.1f;
+    }
+    
+    //sample values
+    for(int j = 0;j < n_out;j++){
+        if (tau == TAU_UNIFORM_FAST){
+            layer.tau[j] = 20;
+        }
+        else if (tau == TAU_UNIFORM_SLOW){
+            layer.tau[j] = 200;
+        }
+        else{
+            layer.tau[j] = (j < n_out/2) ? 20.0f:200.0f;
+        }
     }
 
     return layer;
@@ -76,7 +96,7 @@ int lif_step(LIFLayer *layer, uint8_t *in_spikes, uint8_t *out_spikes){
         for(int i = 0;i < N_INPUTS;i++){
             input_j += layer->W[j*layer->n_in + i] * in_spikes[i];
         }
-        dV_j = dt/layer->tau * (-layer->V[j] + input_j);
+        dV_j = dt/layer->tau[j] * (-layer->V[j] + input_j);
         V_j += dV_j;
 
         if (V_j > layer->threshold){
@@ -91,27 +111,47 @@ int lif_step(LIFLayer *layer, uint8_t *in_spikes, uint8_t *out_spikes){
     return count;
 }
 
-
+void lif_reset(LIFLayer *layer){
+    for(int j=0;j < layer->n_out;j++) layer->V[j] = 0.0f;
+}
 
 // ------------ MAIN -----------------
 int main(void) {
     SHDSample *train = NULL;
     size_t n = shd_load("shd_train.bin", &train);
+    
+    TauMode modes[3] = {TAU_UNIFORM_FAST, TAU_UNIFORM_SLOW, TAU_HETEROGENEOUS};
+    const char *names[3] = {"uniform fast","uniform slow", "heterogeneous"};
+    
+    
+    for(int m = 0; m < 3; m++){
+        LIFLayer layer = lif_init(N_INPUTS, 128, 0.5f, modes[m]);
+        uint8_t out_spikes[128];
+        uint64_t total = 0;
 
-    LIFLayer layer = lif_init(N_INPUTS, 128, 20.0f, 1.0f);
+        for (size_t s = 0; s < n;s++){
+            lif_reset(&layer);
+            for(int t = 0; t< N_STEPS; t++){
+                total += lif_step(&layer, train[s].spikes[t], out_spikes);
+            }
+            
+            //just add this part to calculate 
+            if (s == 0){
+                float maxV = 0.0f;
+                for(int j = 0;j< layer.n_out;j++){
+                    if(layer.V[j] > maxV) maxV = layer.V[j];
+                }
+                printf("max V after sample 0: %f\n",maxV);
+                break;
+            }
+        }
 
-    uint8_t out_spikes[128];
-    uint64_t total = 0;
-
-    for(int t = 0; t< N_STEPS; t++){
-        total += lif_step(&layer, train[0].spikes[t], out_spikes);
+        printf("%s: %llu spikes\n", names[m], (unsigned long long)total);
+        free(layer.V);
+        free(layer.W);
+        free(layer.tau);
     }
 
-    printf("label: %u\n", train[0].label);
-    printf("output spikes: %llu\n", (unsigned long long)total);
-    
     free(train);
-    free(layer.V);
-    free(layer.W);
     return 0;
 }
